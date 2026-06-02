@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MangLume VP Studio - 虚拟制作插件 | Virtual Production Plugin</title>
+<style>
+/* ===== Reset & Base ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;font-size:16px}
+body{font-family:"PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;background:#0a0a0f;color:#e0e0e0;overflow-x:hidden;line-height:1.6}
+
+/* ===== Canvas Background ===== */
+#bg-canvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none}
+
+/* ===== Language Switcher ===== */
+.lang-switch{position:fixed;top:80px;right:24px;z-index:1000;display:flex;gap:8px;background:rgba(255,255,255,.06);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.12);border-radius:40px;padding:5px}
+.lang-switch button{padding:8px 20px;border:none;border-radius:32px;cursor:pointer;font-size:14px;font-weight:600;transition:all .35s cubic-bezier(.4,0,.2,1);background:transparent;color:#999;letter-spacing:.5px}
+.lang-switch button.active{background:linear-gradient(135deg,#6c5ce7,#a29bfe);color:#fff;box-shadow:0 4px 24px rgba(108,92,231,.4)}
+.lang-switch button:not(.active):hover{color:#ccc;background:rgba(255,255,255,.04)}
+
+/* ===== Navigation ===== */
+nav{position:fixed;top:0;left:0;right:0;z-index:999;padding:18px 40px;display:flex;align-items:center;justify-content:space-between;transition:all .4s;background:transparent}
+nav.scrolled{background:rgba(10,10,15,.85);backdrop-filter:blur(20px);border-bottom:1px solid rgba(255,255,255,.06);box-shadow:0 4px 32px rgba(0,0,0,.3)}
+nav .logo{font-size:22px;font-weight:800;background:linear-gradient(135deg,#6c5ce7,#a29bfe,#fd79a8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:-.5px}
+nav .nav-links{display:flex;gap:32px;list-style:none}
+nav .nav-links a{color:#999;text-decoration:none;font-size:14px;font-weight:500;transition:color .3s;position:relative}
+nav .nav-links a::after{content:"";position:absolute;bottom:-4px;left:0;width:0;height:2px;background:linear-gradient(135deg,#6c5ce7,#a29bfe);transition:width .3s;border-radius:2px}
+nav .nav-links a:hover{color:#fff}
+nav .nav-links a:hover::after{width:100%}
+.menu-toggle{display:none;flex-direction:column;gap:5px;cursor:pointer;z-index:1001}
+.menu-toggle span{width:26px;height:2px;background:#fff;border-radius:2px;transition:all .3s}
+
+/* ===== Sections ===== */
+.section{position:relative;z-index:1;padding:120px 40px;max-width:1200px;margin:0 auto}
+
+/* ===== Hero ===== */
+.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 40px}
+.hero .badge{display:inline-block;padding:8px 24px;border:1px solid rgba(108,92,231,.5);border-radius:40px;font-size:13px;color:#a29bfe;margin-bottom:32px;background:rgba(108,92,231,.08);letter-spacing:1px;text-transform:uppercase;animation:fadeInUp .8s ease}
+.hero h1{font-size:clamp(40px,8vw,80px);font-weight:900;line-height:1.1;margin-bottom:24px;animation:fadeInUp .8s ease .1s both}
+.hero h1 .gradient-text{background:linear-gradient(135deg,#6c5ce7,#a29bfe,#fd79a8,#fdcb6e);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;background-size:300% 300%;animation:gradientShift 6s ease infinite}
+.hero p.subtitle{font-size:clamp(16px,2.5vw,20px);color:#888;max-width:640px;margin-bottom:48px;animation:fadeInUp .8s ease .2s both}
+.hero .cta-group{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;animation:fadeInUp .8s ease .3s both}
+.btn{padding:14px 36px;border-radius:40px;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none;transition:all .4s cubic-bezier(.4,0,.2,1);display:inline-flex;align-items:center;gap:8px;border:none;letter-spacing:.5px}
+.btn-primary{background:linear-gradient(135deg,#6c5ce7,#a29bfe);color:#fff;box-shadow:0 8px 32px rgba(108,92,231,.35)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(108,92,231,.5)}
+.btn-outline{border:1px solid rgba(255,255,255,.2);color:#ccc;background:rgba(255,255,255,.03);backdrop-filter:blur(8px)}
+.btn-outline:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.35);transform:translateY(-2px)}
+
+/* Scroll indicator */
+.scroll-indicator{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);animation:bounce 2s infinite;opacity:.6}
+.scroll-indicator .mouse{width:26px;height:40px;border:2px solid rgba(255,255,255,.3);border-radius:14px;position:relative}
+.scroll-indicator .mouse::after{content:"";position:absolute;top:8px;left:50%;transform:translateX(-50%);width:4px;height:8px;background:rgba(255,255,255,.5);border-radius:2px;animation:scrollWheel 1.5s infinite}
+
+/* ===== Workflow ===== */
+.workflow{text-align:center}
+.workflow h2{font-size:clamp(28px,5vw,48px);font-weight:800;margin-bottom:16px;background:linear-gradient(135deg,#fff,#a29bfe);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.workflow .section-desc{color:#777;max-width:600px;margin:0 auto 64px;font-size:17px}
+.workflow-steps{display:flex;gap:24px;justify-content:center;flex-wrap:wrap;position:relative}
+.workflow-steps::before{content:"";position:absolute;top:64px;left:10%;right:10%;height:2px;background:linear-gradient(90deg,transparent,rgba(108,92,231,.4),transparent);z-index:0}
+.step-card{flex:1;min-width:240px;max-width:300px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:40px 28px;position:relative;z-index:1;transition:all .4s;backdrop-filter:blur(8px)}
+.step-card:hover{transform:translateY(-8px);border-color:rgba(108,92,231,.4);box-shadow:0 20px 60px rgba(108,92,231,.15);background:rgba(255,255,255,.05)}
+.step-card .step-num{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#6c5ce7,#a29bfe);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#fff;margin:0 auto 20px;box-shadow:0 8px 24px rgba(108,92,231,.3)}
+.step-card .step-icon{font-size:36px;margin-bottom:16px}
+.step-card h3{font-size:20px;font-weight:700;margin-bottom:12px;color:#e0e0e0}
+.step-card p{color:#888;font-size:14px;line-height:1.7}
+
+/* ===== Features ===== */
+.features{text-align:center}
+.features h2{font-size:clamp(28px,5vw,48px);font-weight:800;margin-bottom:16px;background:linear-gradient(135deg,#fff,#a29bfe);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.features .section-desc{color:#777;max-width:600px;margin:0 auto 64px;font-size:17px}
+.feature-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
+.feature-card{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);border-radius:20px;padding:36px 28px;text-align:left;transition:all .4s;position:relative;overflow:hidden}
+.feature-card::before{content:"";position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle at 30% 30%,rgba(108,92,231,.06),transparent 60%);opacity:0;transition:opacity .4s}
+.feature-card:hover::before{opacity:1}
+.feature-card:hover{transform:translateY(-4px);border-color:rgba(108,92,231,.25);box-shadow:0 16px 48px rgba(108,92,231,.08)}
+.feature-card .icon{font-size:32px;margin-bottom:16px}
+.feature-card h3{font-size:18px;font-weight:700;margin-bottom:8px;color:#e0e0e0}
+.feature-card p{color:#888;font-size:14px;line-height:1.7}
+
+/* ===== QR Section ===== */
+.qr-section{text-align:center}
+.qr-section h2{font-size:clamp(28px,5vw,48px);font-weight:800;margin-bottom:16px;background:linear-gradient(135deg,#fff,#a29bfe);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.qr-section .section-desc{color:#777;max-width:600px;margin:0 auto 48px;font-size:17px}
+.qr-demo{display:flex;align-items:center;justify-content:center;gap:60px;flex-wrap:wrap}
+.qr-box{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1);border-radius:24px;padding:36px;text-align:center;transition:all .4s;position:relative}
+.qr-box::after{content:"";position:absolute;inset:-1px;border-radius:25px;padding:1px;background:linear-gradient(135deg,rgba(108,92,231,.5),rgba(253,121,168,.5));-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .4s}
+.qr-box:hover::after{opacity:1}
+.qr-box:hover{transform:scale(1.03);box-shadow:0 20px 60px rgba(108,92,231,.2)}
+.qr-box .qr-img{width:200px;height:200px;background:#fff;border-radius:16px;display:flex;align-items:center;justify-content:center;margin-bottom:16px;padding:12px}
+.qr-box .qr-img svg{width:100%;height:100%}
+.qr-box p{color:#888;font-size:14px}
+.qr-info{text-align:left;max-width:380px}
+.qr-info h3{font-size:24px;font-weight:700;margin-bottom:16px;color:#e0e0e0}
+.qr-info ul{list-style:none}
+.qr-info ul li{position:relative;padding-left:28px;margin-bottom:12px;color:#999;font-size:15px;line-height:1.7}
+.qr-info ul li::before{content:"✦";position:absolute;left:0;color:#a29bfe;font-size:14px}
+
+/* ===== CTA Section ===== */
+.cta-section{text-align:center;padding:120px 40px}
+.cta-section .glow-box{background:rgba(255,255,255,.02);border:1px solid rgba(108,92,231,.2);border-radius:32px;padding:64px 40px;position:relative;overflow:hidden;max-width:800px;margin:0 auto}
+.cta-section .glow-box::before{content:"";position:absolute;top:-100px;right:-100px;width:300px;height:300px;background:radial-gradient(circle,rgba(108,92,231,.15),transparent 70%)}
+.cta-section h2{font-size:clamp(28px,5vw,40px);font-weight:800;margin-bottom:16px;position:relative;z-index:1}
+.cta-section p{color:#888;margin-bottom:32px;position:relative;z-index:1;max-width:500px;margin-left:auto;margin-right:auto}
+
+/* ===== Footer ===== */
+footer{text-align:center;padding:40px;border-top:1px solid rgba(255,255,255,.06);color:#555;font-size:13px}
+
+/* ===== Animations ===== */
+@keyframes fadeInUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+@keyframes gradientShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes bounce{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(10px)}}
+@keyframes scrollWheel{0%{opacity:1;transform:translateX(-50%) translateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(12px)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes pulseGlow{0%,100%{box-shadow:0 0 20px rgba(108,92,231,.2)}50%{box-shadow:0 0 40px rgba(108,92,231,.4)}}
+
+.float-anim{animation:float 4s ease-in-out infinite}
+
+/* Reveal on scroll */
+.reveal{opacity:0;transform:translateY(30px);transition:all .8s cubic-bezier(.4,0,.2,1)}
+.reveal.visible{opacity:1;transform:translateY(0)}
+
+/* ===== Responsive ===== */
+@media(max-width:768px){
+  nav{padding:16px 20px}
+  nav .nav-links{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(10,10,15,.95);backdrop-filter:blur(20px);flex-direction:column;align-items:center;justify-content:center;gap:40px}
+  nav .nav-links.open{display:flex}
+  .menu-toggle{display:flex}
+  .section{padding:80px 20px}
+  .hero{padding:0 20px}
+  .qr-demo{gap:32px}
+  .lang-switch{top:70px;right:60px}
+}
+</style>
+</head>
+<body>
+
+<!-- Background Canvas -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- Language Switcher -->
+<div class="lang-switch">
+  <button id="btn-zh" class="active" onclick="switchLang('zh')">中</button>
+  <button id="btn-en" onclick="switchLang('en')">EN</button>
+</div>
+
+<!-- Navigation -->
+<nav id="navbar">
+  <div class="logo">MangLume VP Studio</div>
+  <ul class="nav-links" id="nav-links">
+    <li><a href="#workflow" data-zh="工作流" data-en="Workflow">Workflow</a></li>
+    <li><a href="#features" data-zh="核心特性" data-en="Features">Features</a></li>
+    <li><a href="#qr" data-zh="云端分享" data-en="Cloud Share">Cloud Share</a></li>
+    <li><a href="#download" data-zh="下载" data-en="Download">Download</a></li>
+    <li><a href="#docs" data-zh="文档" data-en="Docs">Docs</a></li>
+    <li><a href="#cta" data-zh="开始使用" data-en="Get Started">Get Started</a></li>
+  </ul>
+  <div class="menu-toggle" onclick="toggleMenu()">
+    <span></span><span></span><span></span>
+  </div>
+</nav>
+
+<!-- Hero Section -->
+<section class="hero section">
+  <div class="badge reveal" data-zh="🎬 下一代虚拟制作插件" data-en="🎬 Next-Gen Virtual Production Plugin">🎬 Next-Gen Virtual Production Plugin</div>
+  <h1 class="reveal">
+    <span data-zh="将你的" data-en="Turn Your"></span><br>
+    <span class="gradient-text" data-zh="创意变为现实" data-en="Ideas Into Reality">Ideas Into Reality</span>
+  </h1>
+  <p class="subtitle reveal" data-zh="从拍摄到合成再输出，一站式虚拟制作工作流。支持腾讯云上传与二维码分享，只需将你的创意带进来。"
+     data-en="Complete virtual production workflow from shooting to compositing and output. Upload to Tencent Cloud and share with QR codes. Just bring your creativity.">
+     Complete virtual production workflow from shooting to compositing and output. Upload to Tencent Cloud and share with QR codes. Just bring your creativity.
+  </p>
+  <div class="cta-group reveal">
+    <a href="#workflow" class="btn btn-primary" data-zh="✨ 探索工作流" data-en="✨ Explore Workflow">✨ Explore Workflow</a>
+    <a href="#features" class="btn btn-outline" data-zh="了解更多 →" data-en="Learn More →">Learn More →</a>
+  </div>
+  <div class="scroll-indicator">
+    <div class="mouse"></div>
+  </div>
+</section>
+
+<!-- Workflow Section -->
+<section class="section workflow reveal" id="workflow">
+  <h2 data-zh="完整工作流" data-en="Complete Workflow">Complete Workflow</h2>
+  <p class="section-desc" data-zh="覆盖从拍摄到最终输出的每一个环节，无缝衔接，效率翻倍"
+     data-en="Covering every step from shooting to final output, seamlessly connected for doubled efficiency">
+     Covering every step from shooting to final output, seamlessly connected for doubled efficiency
+  </p>
+  <div class="workflow-steps">
+    <div class="step-card reveal">
+      <div class="step-num">1</div>
+      <div class="step-icon">🎥</div>
+      <h3 data-zh="实时拍摄" data-en="Live Shooting">Live Shooting</h3>
+      <p data-zh="支持多机位实时捕捉，绿幕抠像与虚拟场景实时合成，所见即所得"
+         data-en="Multi-camera real-time capture, green screen keying and virtual scene compositing in real-time, WYSIWYG">
+         Multi-camera real-time capture, green screen keying and virtual scene compositing in real-time, WYSIWYG
+      </p>
+    </div>
+    <div class="step-card reveal">
+      <div class="step-num">2</div>
+      <div class="step-icon">🎬</div>
+      <h3 data-zh="智能合成" data-en="Smart Compositing">Smart Compositing</h3>
+      <p data-zh="AI 驱动的智能抠像与跟踪，动态光照匹配，虚拟资产无缝融合真实画面"
+         data-en="AI-driven smart keying and tracking, dynamic lighting matching, seamless blending of virtual assets with real footage">
+         AI-driven smart keying and tracking, dynamic lighting matching, seamless blending of virtual assets with real footage
+      </p>
+    </div>
+    <div class="step-card reveal">
+      <div class="step-num">3</div>
+      <div class="step-icon">📤</div>
+      <h3 data-zh="一键输出" data-en="One-Click Output">One-Click Output</h3>
+      <p data-zh="多格式导出，自动上传至腾讯云，生成专属二维码，扫码即刻下载分享"
+         data-en="Multi-format export, auto-upload to Tencent Cloud, generate QR code for instant download and sharing">
+         Multi-format export, auto-upload to Tencent Cloud, generate QR code for instant download and sharing
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- Features Section -->
+<section class="section features reveal" id="features">
+  <h2 data-zh="核心特性" data-en="Core Features">Core Features</h2>
+  <p class="section-desc" data-zh="为创作者打造的强大工具集，每一项都简单易用"
+     data-en="A powerful toolkit built for creators, every feature is simple to use">
+     A powerful toolkit built for creators, every feature is simple to use
+  </p>
+  <div class="feature-grid">
+    <div class="feature-card reveal">
+      <div class="icon">🟢</div>
+      <h3 data-zh="实时绿幕抠像" data-en="Real-time Green Screen Keying">Real-time Green Screen Keying</h3>
+      <p data-zh="基于 AI 的实时抠像技术，边缘细节完美保留，无需后期处理"
+         data-en="AI-based real-time keying with perfect edge detail preservation, no post-processing needed">
+         AI-based real-time keying with perfect edge detail preservation, no post-processing needed
+      </p>
+    </div>
+    <div class="feature-card reveal">
+      <div class="icon">🎭</div>
+      <h3 data-zh="虚拟资产库" data-en="Virtual Asset Library">Virtual Asset Library</h3>
+      <p data-zh="丰富的 3D 场景、道具与特效模板，拖拽即用，无限创意可能"
+         data-en="Rich collection of 3D scenes, props and effect templates, drag-and-drop ready, limitless creative possibilities">
+         Rich collection of 3D scenes, props and effect templates, drag-and-drop ready, limitless creative possibilities
+      </p>
+    </div>
+    <div class="feature-card reveal">
+      <div class="icon">☁️</div>
+      <h3 data-zh="腾讯云集成" data-en="Tencent Cloud Integration">Tencent Cloud Integration</h3>
+      <p data-zh="内置腾讯云 COS 上传，视频自动同步云端，安全可靠，全球加速访问"
+         data-en="Built-in Tencent Cloud COS upload, auto-sync videos to the cloud, secure and reliable with global CDN acceleration">
+         Built-in Tencent Cloud COS upload, auto-sync videos to the cloud, secure and reliable with global CDN acceleration
+      </p>
+    </div>
+    <div class="feature-card reveal">
+      <div class="icon">📱</div>
+      <h3 data-zh="二维码分享" data-en="QR Code Sharing">QR Code Sharing</h3>
+      <p data-zh="自动为每个视频生成专属二维码，手机扫码即可预览和下载，分享从未如此简单"
+         data-en="Auto-generate unique QR codes for each video, scan to preview and download on mobile, sharing has never been easier">
+         Auto-generate unique QR codes for each video, scan to preview and download on mobile, sharing has never been easier
+      </p>
+    </div>
+    <div class="feature-card reveal">
+      <div class="icon">⚡</div>
+      <h3 data-zh="极简配置" data-en="Minimal Configuration">Minimal Configuration</h3>
+      <p data-zh="每项设置都经过精心简化，无需专业知识，几分钟即可上手创作"
+         data-en="Every setting is carefully simplified, no expertise required, start creating in minutes">
+         Every setting is carefully simplified, no expertise required, start creating in minutes
+      </p>
+    </div>
+    <div class="feature-card reveal">
+      <div class="icon">🎨</div>
+      <h3 data-zh="多格式导出" data-en="Multi-Format Export">Multi-Format Export</h3>
+      <p data-zh="支持 4K/8K 分辨率，ProRes、H.264、H.265 等多种专业格式一键导出"
+         data-en="Support 4K/8K resolution, ProRes, H.264, H.265 and more professional formats for one-click export">
+         Support 4K/8K resolution, ProRes, H.264, H.265 and more professional formats for one-click export
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- Download Section -->
+<section class="section features reveal" id="download">
+  <h2 data-zh="下载插件" data-en="Download Plugin">Download Plugin</h2>
+  <p class="section-desc" data-zh="选择适合你的版本，开启虚拟制作之旅"
+     data-en="Choose the version that suits you and start your virtual production journey">
+     Choose the version that suits you and start your virtual production journey
+  </p>
+  <div class="feature-grid">
+    <div class="feature-card reveal" style="text-align:center">
+      <div class="icon">📦</div>
+      <h3>MangLume VP Studio v5.7</h3>
+      <p data-zh="最新版本 · 包含全部最新功能与优化" data-en="Latest version · All new features and optimizations">Latest version · All new features and optimizations</p>
+      <a href="#" class="btn btn-primary" style="margin-top:16px;display:inline-block;padding:10px 28px;font-size:14px" data-zh="⬇ 下载 v5.7" data-en="⬇ Download v5.7" onclick="alert('下载链接即将上线，敬请期待！');return false">⬇ Download v5.7</a>
+    </div>
+    <div class="feature-card reveal" style="text-align:center">
+      <div class="icon">📦</div>
+      <h3>MangLume VP Studio v5.6</h3>
+      <p data-zh="稳定版本 · 经过充分测试的可靠选择" data-en="Stable version · Well-tested and reliable">Stable version · Well-tested and reliable</p>
+      <a href="#" class="btn btn-primary" style="margin-top:16px;display:inline-block;padding:10px 28px;font-size:14px" data-zh="⬇ 下载 v5.6" data-en="⬇ Download v5.6" onclick="alert('下载链接即将上线，敬请期待！');return false">⬇ Download v5.6</a>
+    </div>
+    <div class="feature-card reveal" style="text-align:center">
+      <div class="icon">📦</div>
+      <h3>MangLume VP Studio v5.5</h3>
+      <p data-zh="经典版本 · 兼容性最佳的选择" data-en="Classic version · Best compatibility">Classic version · Best compatibility</p>
+      <a href="#" class="btn btn-primary" style="margin-top:16px;display:inline-block;padding:10px 28px;font-size:14px" data-zh="⬇ 下载 v5.5" data-en="⬇ Download v5.5" onclick="alert('下载链接即将上线，敬请期待！');return false">⬇ Download v5.5</a>
+    </div>
+  </div>
+</section>
+
+<!-- Docs Section -->
+<section class="section qr-section reveal" id="docs">
+  <h2 data-zh="官方文档" data-en="Official Documentation">Official Documentation</h2>
+  <p class="section-desc" data-zh="详细的插件使用指南与 API 参考文档，助你快速上手"
+     data-en="Comprehensive plugin user guide and API reference to help you get started quickly">
+     Comprehensive plugin user guide and API reference to help you get started quickly
+  </p>
+  <div style="display:flex;justify-content:center;gap:24px;flex-wrap:wrap;margin-top:24px">
+    <a href="#" class="btn btn-outline" style="font-size:16px;padding:16px 40px" data-zh="📄 下载 PDF 文档" data-en="📄 Download PDF Docs" onclick="alert('PDF 文档即将上线，敬请期待！');return false">📄 Download PDF Docs</a>
+    <a href="#" class="btn btn-outline" style="font-size:16px;padding:16px 40px" data-zh="📖 在线文档" data-en="📖 Online Docs" onclick="alert('在线文档即将上线，敬请期待！');return false">📖 Online Docs</a>
+  </div>
+</section>
+
+
+<!-- QR Section -->
+<section class="section qr-section reveal" id="qr">
+  <h2 data-zh="云端上传 · 扫码即得" data-en="Cloud Upload · Scan to Get">Cloud Upload · Scan to Get</h2>
+  <p class="section-desc" data-zh="视频自动上传至腾讯云，即刻生成专属二维码，分享给任何人，扫码即可下载"
+     data-en="Videos auto-uploaded to Tencent Cloud, instantly generate a unique QR code, share with anyone, scan to download">
+     Videos auto-uploaded to Tencent Cloud, instantly generate a unique QR code, share with anyone, scan to download
+  </p>
+  <div class="qr-demo">
+    <div class="qr-box float-anim">
+      <div class="qr-img">
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <!-- QR code pattern -->
+          <rect width="100" height="100" fill="white"/>
+          <!-- Position markers -->
+          <rect x="4" y="4" width="24" height="24" fill="black"/>
+          <rect x="8" y="8" width="16" height="16" fill="white"/>
+          <rect x="12" y="12" width="8" height="8" fill="black"/>
+          <rect x="72" y="4" width="24" height="24" fill="black"/>
+          <rect x="76" y="8" width="16" height="16" fill="white"/>
+          <rect x="80" y="12" width="8" height="8" fill="black"/>
+          <rect x="4" y="72" width="24" height="24" fill="black"/>
+          <rect x="8" y="76" width="16" height="16" fill="white"/>
+          <rect x="12" y="80" width="8" height="8" fill="black"/>
+          <!-- Data modules -->
+          <rect x="34" y="4" width="4" height="4" fill="black"/>
+          <rect x="42" y="4" width="4" height="4" fill="black"/>
+          <rect x="50" y="4" width="4" height="4" fill="black"/>
+          <rect x="34" y="12" width="4" height="4" fill="black"/>
+          <rect x="50" y="12" width="4" height="4" fill="black"/>
+          <rect x="58" y="4" width="4" height="4" fill="black"/>
+          <rect x="62" y="12" width="4" height="4" fill="black"/>
+          <rect x="66" y="4" width="4" height="4" fill="black"/>
+          <rect x="4" y="34" width="4" height="4" fill="black"/>
+          <rect x="4" y="42" width="4" height="4" fill="black"/>
+          <rect x="4" y="50" width="4" height="4" fill="black"/>
+          <rect x="12" y="34" width="4" height="4" fill="black"/>
+          <rect x="12" y="50" width="4" height="4" fill="black"/>
+          <rect x="12" y="58" width="4" height="4" fill="black"/>
+          <rect x="4" y="62" width="4" height="4" fill="black"/>
+          <rect x="4" y="66" width="4" height="4" fill="black"/>
+          <rect x="34" y="72" width="4" height="4" fill="black"/>
+          <rect x="42" y="72" width="4" height="4" fill="black"/>
+          <rect x="50" y="72" width="4" height="4" fill="black"/>
+          <rect x="34" y="80" width="4" height="4" fill="black"/>
+          <rect x="50" y="80" width="4" height="4" fill="black"/>
+          <rect x="34" y="92" width="4" height="4" fill="black"/>
+          <rect x="42" y="92" width="4" height="4" fill="black"/>
+          <rect x="50" y="92" width="4" height="4" fill="black"/>
+          <rect x="58" y="72" width="4" height="4" fill="black"/>
+          <rect x="62" y="80" width="4" height="4" fill="black"/>
+          <rect x="66" y="72" width="4" height="4" fill="black"/>
+          <rect x="72" y="34" width="4" height="4" fill="black"/>
+          <rect x="80" y="34" width="4" height="4" fill="black"/>
+          <rect x="88" y="34" width="4" height="4" fill="black"/>
+          <rect x="76" y="38" width="4" height="4" fill="black"/>
+          <rect x="84" y="38" width="4" height="4" fill="black"/>
+          <rect x="92" y="34" width="4" height="4" fill="black"/>
+          <rect x="92" y="42" width="4" height="4" fill="black"/>
+          <rect x="92" y="50" width="4" height="4" fill="black"/>
+          <rect x="76" y="46" width="4" height="4" fill="black"/>
+          <rect x="84" y="46" width="4" height="4" fill="black"/>
+          <rect x="72" y="54" width="4" height="4" fill="black"/>
+          <rect x="80" y="54" width="4" height="4" fill="black"/>
+          <rect x="88" y="54" width="4" height="4" fill="black"/>
+        </svg>
+      </div>
+      <p data-zh="📱 扫一扫下载视频" data-en="📱 Scan to Download Video">📱 Scan to Download Video</p>
+    </div>
+    <div class="qr-info reveal">
+      <h3 data-zh="分享从未如此简单" data-en="Sharing Has Never Been Easier">Sharing Has Never Been Easier</h3>
+      <ul>
+        <li data-zh="自动上传至腾讯云 COS，全球 CDN 加速" data-en="Auto-upload to Tencent Cloud COS with global CDN acceleration">Auto-upload to Tencent Cloud COS with global CDN acceleration</li>
+        <li data-zh="即刻生成专属二维码，扫码即可预览下载" data-en="Instant QR code generation, scan to preview and download">Instant QR code generation, scan to preview and download</li>
+        <li data-zh="安全可靠的云端存储，数据永不丢失" data-en="Secure and reliable cloud storage, your data is always safe">Secure and reliable cloud storage, your data is always safe</li>
+        <li data-zh="简单配置即可关联你的腾讯云账号" data-en="Simple setup to link your Tencent Cloud account">Simple setup to link your Tencent Cloud account</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- CTA Section -->
+<section class="cta-section" id="cta">
+  <div class="glow-box reveal">
+    <h2>
+      <span data-zh="准备好将创意变为现实了吗？" data-en="Ready to Turn Ideas Into Reality?">Ready to Turn Ideas Into Reality?</span>
+    </h2>
+    <p data-zh="只需将你的创意带进来，剩下的交给我们"
+       data-en="Just bring your creativity, we'll handle the rest">
+       Just bring your creativity, we'll handle the rest
+    </p>
+    <a href="#download" class="btn btn-primary" style="font-size:16px;padding:16px 44px" data-zh="🚀 立即开始" data-en="🚀 Get Started Now">🚀 Get Started Now</a>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <p>© 2026 MangLume VP Studio. <span data-zh="保留所有权利。" data-en="All rights reserved.">All rights reserved.</span></p>
+  <p style="margin-top:4px" data-zh="虚拟制作插件 · 创意无界" data-en="Virtual Production Plugin · Creativity Without Limits">Virtual Production Plugin · Creativity Without Limits</p>
+</footer>
+
+<script>
+/* ===== Particle Background ===== */
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let w, h, particles = [];
+
+function resize(){w=canvas.width=window.innerWidth;h=canvas.height=window.innerHeight}
+window.addEventListener('resize',resize);resize();
+
+class Particle{
+  constructor(){this.reset()}
+  reset(){this.x=Math.random()*w;this.y=Math.random()*h;this.size=Math.random()*2+0.5;this.speedX=(Math.random()-0.5)*0.4;this.speedY=(Math.random()-0.5)*0.4;this.opacity=Math.random()*0.5+0.1}
+  update(){
+    this.x+=this.speedX;this.y+=this.speedY;
+    if(this.x<0||this.x>w||this.y<0||this.y>h)this.reset();
+  }
+  draw(){
+    ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);
+    ctx.fillStyle=`rgba(108,92,231,${this.opacity})`;ctx.fill()
+  }
+}
+
+for(let i=0;i<120;i++)particles.push(new Particle());
+
+// Connection lines
+function drawConnections(){
+  for(let i=0;i<particles.length;i++){
+    for(let j=i+1;j<particles.length;j++){
+      const dx=particles[i].x-particles[j].x;
+      const dy=particles[i].y-particles[j].y;
+      const dist=Math.sqrt(dx*dx+dy*dy);
+      if(dist<120){
+        ctx.beginPath();ctx.moveTo(particles[i].x,particles[i].y);ctx.lineTo(particles[j].x,particles[j].y);
+        ctx.strokeStyle=`rgba(108,92,231,${0.08*(1-dist/120)})`;ctx.stroke()
+      }
+    }
+  }
+}
+
+function animateParticles(){
+  ctx.clearRect(0,0,w,h);
+  particles.forEach(p=>{p.update();p.draw()});
+  drawConnections();
+  requestAnimationFrame(animateParticles)
+}
+animateParticles();
+
+/* ===== Language Switching ===== */
+let currentLang = 'zh';
+
+function switchLang(lang){
+  currentLang = lang;
+  document.getElementById('btn-zh').classList.toggle('active', lang==='zh');
+  document.getElementById('btn-en').classList.toggle('active', lang==='en');
+  document.documentElement.lang = lang==='zh'?'zh-CN':'en';
+  document.querySelectorAll('[data-zh][data-en]').forEach(el=>{
+    el.textContent = el.getAttribute(`data-${lang}`)
+  });
+  document.title = lang==='zh'?'MangLume VP Studio - 虚拟制作插件':'VP Studio - Virtual Production Plugin';
+}
+
+/* ===== Scroll Reveal ===== */
+const observer = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){e.target.classList.add('visible');observer.unobserve(e.target)}
+  })
+},{threshold:0.15});
+
+document.querySelectorAll('.reveal').forEach(el=>observer.observe(el));
+
+/* ===== Navbar Scroll Effect ===== */
+window.addEventListener('scroll',()=>{
+  document.getElementById('navbar').classList.toggle('scrolled',window.scrollY>80)
+});
+
+/* ===== Mobile Menu ===== */
+function toggleMenu(){
+  document.getElementById('nav-links').classList.toggle('open')
+}
+document.querySelectorAll('.nav-links a').forEach(a=>a.addEventListener('click',()=>{
+  document.getElementById('nav-links').classList.remove('open')
+}));
+
+/* ===== Initialize ===== */
+switchLang('zh');
+</script>
+</body>
+</html>
